@@ -1,11 +1,11 @@
-"""Original score for the 15-second sample. No third-party recording."""
+"""Original score for the 32-second cut. No third-party recording."""
 
 import math
 import struct
 import wave
 
 SR = 44100
-DUR = 15.0
+DUR = 32.0
 N = int(SR * DUR)
 
 
@@ -59,6 +59,15 @@ def main(path):
         add(220.0, t, t + 0.07, 0.055, attack=0.004, release=0.03)
         add(660.0, t, t + 0.04, 0.016, attack=0.004, release=0.02)
         t += 0.27
+
+    add(110.0, 15.0, 32.0, 0.045, attack=0.7, release=1.1)
+    add(164.81, 15.2, 32.0, 0.02, attack=0.9, release=1.1)
+    for tick in (16.7, 17.18, 17.66, 18.14):
+        add(1760.0, tick, tick + 0.04, 0.028, attack=0.002, release=0.025)
+    add(523.25, 18.62, 20.4, 0.04, attack=0.012, release=0.7)
+    add(440.0, 19.0, 21.6, 0.07, attack=0.012, release=1.0)
+    add(349.23, 22.2, 24.8, 0.065, attack=0.012, release=1.0)
+    add(293.66, 25.4, 29.2, 0.06, attack=0.012, release=1.3)
 
     peak = max(abs(s) for s in samples) or 1.0
     gain = 0.72 / peak
