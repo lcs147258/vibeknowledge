@@ -1,11 +1,11 @@
-"""Original score for the 32-second cut. No third-party recording."""
+"""Original score for the full film. No third-party recording."""
 
 import math
 import struct
 import wave
 
 SR = 44100
-DUR = 32.0
+DUR = 82.0
 N = int(SR * DUR)
 
 
@@ -68,6 +68,25 @@ def main(path):
     add(440.0, 19.0, 21.6, 0.07, attack=0.012, release=1.0)
     add(349.23, 22.2, 24.8, 0.065, attack=0.012, release=1.0)
     add(293.66, 25.4, 29.2, 0.06, attack=0.012, release=1.3)
+
+    add(98.0, 32.0, 82.0, 0.032, attack=0.8, release=1.4)
+    add(146.83, 32.4, 82.0, 0.014, attack=1.2, release=1.4)
+    tick = 32.2
+    while tick < 49.9:
+        add(1980.0, tick, tick + 0.018, 0.03, attack=0.001, release=0.012)
+        tick += 0.16
+    saw = 32.35
+    while saw < 49.7:
+        add(220.0, saw, saw + 0.06, 0.048, attack=0.003, release=0.025)
+        add(660.0, saw, saw + 0.035, 0.014, attack=0.003, release=0.02)
+        saw += 0.28
+    for late in (51.4, 54.2, 60.5, 67.5, 76.0):
+        add(880.0, late, late + 0.04, 0.018, attack=0.002, release=0.03)
+    add(466.16, 55.1, 57.6, 0.05, attack=0.02, release=0.25)
+    add(493.88, 55.1, 57.6, 0.038, attack=0.02, release=0.25)
+    for start, freq in ((59.2, 523.25), (61.1, 587.33), (63.0, 659.25), (65.0, 587.33)):
+        add(freq, start, start + 1.7, 0.05, attack=0.03, release=0.35)
+    add(392.0, 68.1, 74.5, 0.035, attack=0.02, release=2.2)
 
     peak = max(abs(s) for s in samples) or 1.0
     gain = 0.72 / peak

@@ -95,6 +95,7 @@
       <g id="standA"></g>
       <g id="standB"></g>
       <g id="facts"></g>
+      <g id="lesson"></g>
       <text id="zhA" class="zh" x="960" y="990" text-anchor="middle"></text>
       <text id="zhB" class="zh" x="960" y="990" text-anchor="middle"></text>
       <text id="enA" class="en" x="960" y="1036" text-anchor="middle"></text>
@@ -126,11 +127,13 @@
       }
 
       const lineLayer = document.getElementById("lineLayer");
-      el(
+      const goldLine = el(
         "line",
         { x1: 150, y1: LINE, x2: 1688, y2: LINE, stroke: "#e4c27a", "stroke-width": 3, "stroke-linecap": "round" },
         lineLayer,
       );
+      const goldLen = 1538;
+      goldLine.setAttribute("stroke-dasharray", String(goldLen));
       const markA = el("text", { class: "mark", x: 1710, y: LINE + 14 }, lineLayer);
       markA.textContent = "10000";
       const markB = el("text", { class: "mark", x: 1710, y: LINE + 14, opacity: 0 }, lineLayer);
@@ -277,11 +280,89 @@
       sui.textContent = "岁";
       ageNow.textContent = "14";
 
+      const lesson = document.getElementById("lesson");
+      const clock = el("g", {}, lesson);
+      el("circle", { cx: 0, cy: 0, r: 118, fill: "#f7f1e6" }, clock);
+      el("circle", { cx: 0, cy: 0, r: 108, fill: "none", stroke: "#2a2118", "stroke-width": 3 }, clock);
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        el(
+          "line",
+          {
+            x1: Math.sin(a) * 86,
+            y1: -Math.cos(a) * 86,
+            x2: Math.sin(a) * 100,
+            y2: -Math.cos(a) * 100,
+            stroke: "#2a2118",
+            "stroke-width": i % 3 === 0 ? 3 : 1.5,
+          },
+          clock,
+        );
+      }
+      const hourHand = el("line", { x1: 0, y1: 8, x2: 0, y2: -46, stroke: "#2a2118", "stroke-width": 5, "stroke-linecap": "round" }, clock);
+      const minuteHand = el("line", { x1: 0, y1: 10, x2: 0, y2: -72, stroke: "#2a2118", "stroke-width": 3, "stroke-linecap": "round" }, clock);
+      const secondHand = el("line", { x1: 0, y1: 16, x2: 0, y2: -90, stroke: "#e4c27a", "stroke-width": 2, "stroke-linecap": "round" }, clock);
+      el("circle", { cx: 0, cy: 0, r: 5, fill: "#e4c27a" }, clock);
+
+      const sheet = el("g", {}, lesson);
+      el("line", { x1: 250, y1: 300, x2: 70, y2: 20, stroke: "#8d8474", "stroke-width": 4 }, sheet);
+      el("line", { x1: 250, y1: 300, x2: 430, y2: 20, stroke: "#8d8474", "stroke-width": 4 }, sheet);
+      el("rect", { x: 0, y: -250, width: 560, height: 270, rx: 4, fill: "#fbf7ef" }, sheet);
+      for (let i = 0; i < 5; i++) {
+        el("line", { x1: 36, x2: 524, y1: -150 + i * 18, y2: -150 + i * 18, stroke: "#7d7264", "stroke-width": 1.5 }, sheet);
+      }
+      el("line", { x1: 168, y1: -150, x2: 168, y2: -78, stroke: "#7d7264", "stroke-width": 1.4 }, sheet);
+      el("line", { x1: 392, y1: -150, x2: 392, y2: -78, stroke: "#7d7264", "stroke-width": 1.4 }, sheet);
+      const dirt = el("g", {}, sheet);
+      for (let i = 0; i < 18; i++) {
+        const x = 196 + ((i * 37) % 168);
+        const y = -146 + ((i * 23) % 62);
+        el(
+          "ellipse",
+          {
+            cx: x,
+            cy: y,
+            rx: 8 + (i % 4) * 3,
+            ry: 4 + (i % 3) * 2,
+            fill: i % 2 ? "#4e3b2e" : "#8a6b52",
+            opacity: 0.78,
+            transform: `rotate(${(i * 29) % 50 - 25} ${x} ${y})`,
+          },
+          dirt,
+        );
+      }
+      const clean = el("g", { opacity: 0 }, sheet);
+      [0, 1, 2, 3, 4].forEach((i) => {
+        const x = 214 + i * 34;
+        const y = -132 + [18, 0, -18, 0, 18][i];
+        el("ellipse", { cx: x, cy: y, rx: 9, ry: 6.5, fill: "#1c1612" }, clean);
+        el("line", { x1: x + 8, y1: y, x2: x + 8, y2: y - 32, stroke: "#1c1612", "stroke-width": 1.7 }, clean);
+      });
+      const barRing = el(
+        "ellipse",
+        {
+          cx: 280,
+          cy: -114,
+          rx: 128,
+          ry: 62,
+          fill: "none",
+          stroke: "#e4c27a",
+          "stroke-width": 3,
+          "stroke-linecap": "round",
+        },
+        sheet,
+      );
+      const ringLen = 640;
+      barRing.setAttribute("stroke-dasharray", String(ringLen));
+
       const captions = [
         { t0: 0, t1: 3.15, zh: "一万小时，到了吗？", en: "Is ten thousand hours the line?" },
         { t0: 3.15, t1: 8.05, zh: "那是十个人的平均数", en: "It is an average of ten people." },
         { t0: 8.05, t1: 15.05, zh: "矮的那叠，也会拉", en: "The short stack can still play." },
-        { t0: 15.05, t1: 32.2, zh: "论文算的是十八岁", en: "The paper counted age eighteen." },
+        { t0: 15.05, t1: 32.05, zh: "论文算的是十八岁", en: "The paper counted age eighteen." },
+        { t0: 32.05, t1: 50.05, zh: "钟在走，那一小节没变", en: "The clock moves. That bar does not." },
+        { t0: 50.05, t1: 68.05, zh: "练的是还不会的地方", en: "Practice the part you cannot yet play." },
+        { t0: 68.05, t1: 82.2, zh: "你练的是哪一小节？", en: "Which bar are you practicing?" },
       ];
       const zhA = document.getElementById("zhA");
       const zhB = document.getElementById("zhB");
@@ -425,7 +506,7 @@
       const shortPos = { x: stacks[SHORT].x - 118, y: 772, s: 0.92 };
       const tallPos = { x: stacks[TALL].x + stackW + 118, y: 772, s: 0.92 };
 
-      window.DUR = 32;
+      window.DUR = 82;
       window.render = function render(t) {
         setCaption(t);
         const label = ease(clamp01((t - 3.45) / 0.65));
@@ -441,26 +522,34 @@
 
         const move = ease(clamp01((t - 3.25) / 2.4));
         const settle = t < 15 ? 0 : ease(clamp01((t - 15) / 1.5));
-        const ax = lerp(lerp(home.x, shortPos.x, move), 340, settle);
-        const ay = lerp(lerp(home.y, shortPos.y, move), 770, settle);
-        const as = lerp(lerp(home.s, shortPos.s, move), 0.9, settle);
+        const play = t < 32 ? 0 : ease(clamp01((t - 32) / 2.2));
+        const ax = lerp(lerp(lerp(home.x, shortPos.x, move), 340, settle), 500, play);
+        const ay = lerp(lerp(lerp(home.y, shortPos.y, move), 770, settle), 748, play);
+        const as = lerp(lerp(lerp(home.s, shortPos.s, move), 0.9, settle), 1.02, play);
         placeBody(playerA, ax, ay, as);
 
         const lift = t < 3.2 ? ease(clamp01(t / 2.4)) : lerp(1, 0, ease(clamp01((t - 3.2) / 1.35)));
-        const along = (t < 8 ? 0 : phraseAlong(Math.min(t, 14.9))) * (1 - settle);
+        const sawing = t > 33 && t < 50 ? Math.sin((t - 33) * 22) * 0.42 : 0;
+        const slowing = t >= 50 && t < 52 ? Math.sin((t - 33) * 22) * 0.42 * (1 - ease((t - 50) / 2)) : 0;
+        const studied = t >= 55 && t < 68 ? Math.sin((t - 55) * 1.15) * 0.8 : 0;
+        const along = (t < 8 ? 0 : phraseAlong(Math.min(t, 14.9))) * (1 - settle) + sawing + slowing + studied;
         const rest = bowOnStrings(ax, ay, as, along);
         const bowScale = as / home.s;
         const high = [ax - 230 * bowScale, LINE, ax + 210 * bowScale, LINE - 1];
+        const hover = t < 68 ? 0 : ease(clamp01((t - 68) / 2.2));
+        const lifted = [ax - 30 * as, ay - 200 * as, ax + 170 * as, ay - 240 * as];
         layBow(
           playerA,
-          lerp(rest[0], high[0], lift),
-          lerp(rest[1], high[1], lift),
-          lerp(rest[2], high[2], lift),
-          lerp(rest[3], high[3], lift),
-          0,
+          lerp(lerp(rest[0], high[0], lift), lifted[0], hover),
+          lerp(lerp(rest[1], high[1], lift), lifted[1], hover),
+          lerp(lerp(rest[2], high[2], lift), lifted[2], hover),
+          lerp(lerp(rest[3], high[3], lift), lifted[3], hover),
+          t > 33.2 && t < 49.6 ? 1 : 0,
         );
         playerA.strings.forEach((string, i) => {
-          const hot = t > 8 && t < 15.2 && i === 1 + (Math.floor(Math.max(0, t - 8) * 1.3) % 3);
+          const hot =
+            (t > 8 && t < 15.2 && i === 1 + (Math.floor(Math.max(0, t - 8) * 1.3) % 3)) ||
+            (t > 33 && t < 50 && i === 1);
           string.setAttribute("stroke", hot ? "#e4c27a" : "#f4ecdf");
           string.setAttribute("stroke-width", hot ? 2.1 : 1.15);
         });
@@ -489,11 +578,12 @@
         });
         standB.notes[0].setAttribute("opacity", (standIn * pulse).toFixed(3));
 
+        const factFade = t < 32 ? 1 : 1 - ease(clamp01((t - 32) / 1.5));
         const lights = [19.0, 22.2, 25.4];
         hourRows.forEach((row, i) => {
-          row.setAttribute("opacity", clamp01((t - lights[i]) / 0.4).toFixed(3));
+          row.setAttribute("opacity", (clamp01((t - lights[i]) / 0.4) * factFade).toFixed(3));
         });
-        cal.setAttribute("opacity", clamp01((t - 16.45) / 0.35).toFixed(3));
+        cal.setAttribute("opacity", (clamp01((t - 16.45) / 0.35) * factFade).toFixed(3));
         const ages = [14, 15, 16, 17, 18];
         const flipStart = 16.7;
         const flipStep = 0.48;
@@ -517,7 +607,43 @@
           ageNext.setAttribute("y", 250 - flip * 40);
           ageNext.setAttribute("opacity", flip.toFixed(3));
         }
+
+        const erase = t < 68 ? 0 : ease(clamp01((t - 68) / 3.4));
+        goldLine.setAttribute("stroke-dashoffset", (goldLen * erase).toFixed(1));
+        const kept = (1 - erase).toFixed(3);
+        markA.setAttribute("opacity", ((1 - label) * (1 - erase)).toFixed(3));
+        markB.setAttribute("opacity", (label * (1 - erase)).toFixed(3));
+
+        const lessonIn = clamp01((t - 32.2) / 1.3);
+        lesson.setAttribute("opacity", lessonIn.toFixed(3));
+        clock.setAttribute("transform", "translate(1560 230)");
+        sheet.setAttribute("transform", "translate(680 560)");
+        const spin = clockSpin(t);
+        const deg = (spin * 180) / Math.PI;
+        secondHand.setAttribute("transform", `rotate(${deg.toFixed(2)})`);
+        minuteHand.setAttribute("transform", `rotate(${(deg / 60).toFixed(2)})`);
+        hourHand.setAttribute("transform", `rotate(${(deg / 720).toFixed(2)})`);
+        const cleaned = t < 59 ? 0 : ease(clamp01((t - 59) / 6.2));
+        dirt.setAttribute("opacity", (1 - cleaned).toFixed(3));
+        clean.setAttribute("opacity", cleaned.toFixed(3));
+        const ring = clamp01((t - 52) / 2.6);
+        barRing.setAttribute("stroke-dashoffset", (ringLen * (1 - ring)).toFixed(1));
+        barRing.setAttribute("opacity", (t < 51.6 ? 0 : lessonIn).toFixed(3));
       };
+
+      function clockSpin(t) {
+        const fast = 11;
+        const slow = 0.045;
+        if (t <= 32) return 0;
+        if (t <= 50) return (t - 32) * fast;
+        const bridge = (fast + (slow - fast) * 0.5) * 2;
+        if (t <= 52) {
+          const u = (t - 50) / 2;
+          const eased = u * u * u - 0.5 * u * u * u * u;
+          return 18 * fast + (fast * u + (slow - fast) * eased) * 2;
+        }
+        return 18 * fast + bridge + (t - 52) * slow;
+      }
 
       window.READY = false;
       document.fonts.ready.then(() => {
