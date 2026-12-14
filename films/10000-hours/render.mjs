@@ -20,7 +20,8 @@ const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, de
 await page.goto(pathToFileURL(path.join(root, "index.html")).href, { waitUntil: "load" });
 await page.waitForFunction(() => window.READY === true);
 
-const times = stills.length ? stills : Array.from({ length: 450 }, (_, i) => i / 30);
+const dur = await page.evaluate(() => window.DUR);
+const times = stills.length ? stills : Array.from({ length: Math.round(dur * 30) }, (_, i) => i / 30);
 for (const t of times) {
   await page.evaluate((time) => window.render(time), t);
   const name = stills.length ? `still-${t.toFixed(2).replace(".", "_")}.png` : `${String(Math.round(t * 30)).padStart(4, "0")}.jpg`;

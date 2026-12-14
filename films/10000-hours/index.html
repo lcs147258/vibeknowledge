@@ -46,6 +46,24 @@
         font-size: 40px;
         fill: #e4c27a;
       }
+      .figure {
+        font-family: "Film Serif", serif;
+        font-weight: 700;
+        font-size: 78px;
+        fill: #f6f1e6;
+      }
+      .age {
+        font-family: "Film Serif", serif;
+        font-weight: 700;
+        font-size: 118px;
+        fill: #1c1612;
+      }
+      .sui {
+        font-family: "Film Serif", serif;
+        font-weight: 400;
+        font-size: 34px;
+        fill: #6b6054;
+      }
     </style>
   </head>
   <body>
@@ -76,6 +94,7 @@
       <g id="playerB"></g>
       <g id="standA"></g>
       <g id="standB"></g>
+      <g id="facts"></g>
       <text id="zhA" class="zh" x="960" y="990" text-anchor="middle"></text>
       <text id="zhB" class="zh" x="960" y="990" text-anchor="middle"></text>
       <text id="enA" class="en" x="960" y="1036" text-anchor="middle"></text>
@@ -232,10 +251,37 @@
       const standA = makeStand(document.getElementById("standA"), false);
       const standB = makeStand(document.getElementById("standB"), true);
 
+      const facts = document.getElementById("facts");
+      const hourRows = [7410, 5301, 3420].map((value, i) => {
+        const g = el("g", { opacity: 0 }, facts);
+        g.setAttribute("transform", `translate(0 ${468 + i * 108})`);
+        el(
+          "line",
+          { x1: 620, x2: 980, y1: 0, y2: 0, stroke: "#e4c27a", "stroke-width": 2, "stroke-linecap": "round" },
+          g,
+        );
+        const num = el("text", { class: "figure", x: 1010, y: 22 }, g);
+        num.textContent = String(value);
+        return g;
+      });
+      const cal = el("g", { opacity: 0 }, facts);
+      cal.setAttribute("transform", "translate(1468 470)");
+      el("rect", { x: 0, y: 0, width: 280, height: 320, rx: 8, fill: "#f7f1e6" }, cal);
+      el("rect", { x: 0, y: 0, width: 280, height: 58, rx: 8, fill: "#2a2118" }, cal);
+      el("rect", { x: 0, y: 36, width: 280, height: 24, fill: "#2a2118" }, cal);
+      el("circle", { cx: 86, cy: 22, r: 8, fill: "none", stroke: "#e4c27a", "stroke-width": 2.4 }, cal);
+      el("circle", { cx: 194, cy: 22, r: 8, fill: "none", stroke: "#e4c27a", "stroke-width": 2.4 }, cal);
+      const ageNow = el("text", { class: "age", x: 140, y: 210, "text-anchor": "middle" }, cal);
+      const ageNext = el("text", { class: "age", x: 140, y: 210, "text-anchor": "middle", opacity: 0 }, cal);
+      const sui = el("text", { class: "sui", x: 140, y: 268, "text-anchor": "middle" }, cal);
+      sui.textContent = "岁";
+      ageNow.textContent = "14";
+
       const captions = [
         { t0: 0, t1: 3.15, zh: "一万小时，到了吗？", en: "Is ten thousand hours the line?" },
         { t0: 3.15, t1: 8.05, zh: "那是十个人的平均数", en: "It is an average of ten people." },
-        { t0: 8.05, t1: 15.01, zh: "矮的那叠，也会拉", en: "The short stack can still play." },
+        { t0: 8.05, t1: 15.05, zh: "矮的那叠，也会拉", en: "The short stack can still play." },
+        { t0: 15.05, t1: 32.2, zh: "论文算的是十八岁", en: "The paper counted age eighteen." },
       ];
       const zhA = document.getElementById("zhA");
       const zhB = document.getElementById("zhB");
@@ -379,26 +425,29 @@
       const shortPos = { x: stacks[SHORT].x - 118, y: 772, s: 0.92 };
       const tallPos = { x: stacks[TALL].x + stackW + 118, y: 772, s: 0.92 };
 
-      window.DUR = 15;
+      window.DUR = 32;
       window.render = function render(t) {
         setCaption(t);
         const label = ease(clamp01((t - 3.45) / 0.65));
         markA.setAttribute("opacity", (1 - label).toFixed(3));
         markB.setAttribute("opacity", label.toFixed(3));
 
+        const room = t < 15 ? 1 : 1 - ease(clamp01((t - 15) / 1.35));
         stacks.forEach((stack) => {
           const grown = ease(clamp01((t - (3.05 + stack.i * 0.06)) / 1.2));
           drawStack(stack, grown);
+          stack.g.setAttribute("opacity", room.toFixed(3));
         });
 
         const move = ease(clamp01((t - 3.25) / 2.4));
-        const ax = lerp(home.x, shortPos.x, move);
-        const ay = lerp(home.y, shortPos.y, move);
-        const as = lerp(home.s, shortPos.s, move);
+        const settle = t < 15 ? 0 : ease(clamp01((t - 15) / 1.5));
+        const ax = lerp(lerp(home.x, shortPos.x, move), 340, settle);
+        const ay = lerp(lerp(home.y, shortPos.y, move), 770, settle);
+        const as = lerp(lerp(home.s, shortPos.s, move), 0.9, settle);
         placeBody(playerA, ax, ay, as);
 
         const lift = t < 3.2 ? ease(clamp01(t / 2.4)) : lerp(1, 0, ease(clamp01((t - 3.2) / 1.35)));
-        const along = t < 8 ? 0 : phraseAlong(t);
+        const along = (t < 8 ? 0 : phraseAlong(Math.min(t, 14.9))) * (1 - settle);
         const rest = bowOnStrings(ax, ay, as, along);
         const bowScale = as / home.s;
         const high = [ax - 230 * bowScale, LINE, ax + 210 * bowScale, LINE - 1];
@@ -411,26 +460,26 @@
           0,
         );
         playerA.strings.forEach((string, i) => {
-          const hot = t > 8 && i === 1 + (Math.floor(Math.max(0, t - 8) * 1.3) % 3);
+          const hot = t > 8 && t < 15.2 && i === 1 + (Math.floor(Math.max(0, t - 8) * 1.3) % 3);
           string.setAttribute("stroke", hot ? "#e4c27a" : "#f4ecdf");
           string.setAttribute("stroke-width", hot ? 2.1 : 1.15);
         });
 
-        const bIn = clamp01((t - 6.5) / 0.75);
+        const bIn = clamp01((t - 6.5) / 0.75) * room;
         playerB.body.setAttribute("opacity", bIn.toFixed(3));
         playerB.bow.setAttribute("opacity", bIn.toFixed(3));
         placeBody(playerB, tallPos.x, tallPos.y, tallPos.s);
-        const saw = t < 8.1 ? 0 : Math.sin((t - 8.1) * 24) * 0.42;
+        const saw = t < 8.1 || t > 15.2 ? 0 : Math.sin((t - 8.1) * 24) * 0.42;
         const right = bowOnStrings(tallPos.x, tallPos.y, tallPos.s, saw);
-        layBow(playerB, right[0], right[1], right[2], right[3], t > 8.2 ? 1 : 0);
-        const pulse = t > 8.1 ? 0.35 + 0.65 * Math.abs(Math.sin((t - 8.1) * 12)) : 0;
+        layBow(playerB, right[0], right[1], right[2], right[3], t > 8.2 && t < 15.2 ? 1 : 0);
+        const pulse = t > 8.1 && t < 15.2 ? 0.35 + 0.65 * Math.abs(Math.sin((t - 8.1) * 12)) : 0;
         playerB.strings.forEach((string, i) => {
           const hot = i === 1 && t > 8.1;
           string.setAttribute("stroke", hot ? "#e4c27a" : "#f4ecdf");
           string.setAttribute("stroke-width", hot ? 1.2 + pulse * 1.6 : 1.15);
         });
 
-        const standIn = clamp01((t - 7.25) / 0.55);
+        const standIn = clamp01((t - 7.25) / 0.55) * room;
         standA.g.setAttribute("opacity", standIn.toFixed(3));
         standA.g.setAttribute("transform", `translate(${shortPos.x - 292} ${shortPos.y - 30})`);
         standB.g.setAttribute("opacity", standIn.toFixed(3));
@@ -439,6 +488,35 @@
           note.setAttribute("opacity", clamp01((t - beats[i]) / 0.14).toFixed(3));
         });
         standB.notes[0].setAttribute("opacity", (standIn * pulse).toFixed(3));
+
+        const lights = [19.0, 22.2, 25.4];
+        hourRows.forEach((row, i) => {
+          row.setAttribute("opacity", clamp01((t - lights[i]) / 0.4).toFixed(3));
+        });
+        cal.setAttribute("opacity", clamp01((t - 16.45) / 0.35).toFixed(3));
+        const ages = [14, 15, 16, 17, 18];
+        const flipStart = 16.7;
+        const flipStep = 0.48;
+        let ageIndex = 0;
+        let flip = 1;
+        if (t >= flipStart) {
+          const x = (t - flipStart) / flipStep;
+          ageIndex = Math.min(ages.length - 1, Math.floor(x));
+          flip = ageIndex >= ages.length - 1 ? 1 : ease(x - ageIndex);
+        }
+        const settled = ageIndex >= ages.length - 1;
+        ageNow.textContent = String(ages[ageIndex]);
+        if (settled) {
+          ageNow.setAttribute("y", 210);
+          ageNow.setAttribute("opacity", 1);
+          ageNext.setAttribute("opacity", 0);
+        } else {
+          ageNext.textContent = String(ages[ageIndex + 1]);
+          ageNow.setAttribute("y", 210 - flip * 40);
+          ageNow.setAttribute("opacity", (1 - flip).toFixed(3));
+          ageNext.setAttribute("y", 250 - flip * 40);
+          ageNext.setAttribute("opacity", flip.toFixed(3));
+        }
       };
 
       window.READY = false;
