@@ -67,9 +67,19 @@ defs.innerHTML = `
   <filter id="soft" x="-50%" y="-50%" width="200%" height="200%">
     <feGaussianBlur stdDeviation="16"/>
   </filter>
+  <filter id="textGlow" x="-40%" y="-40%" width="180%" height="180%">
+    <feGaussianBlur stdDeviation="5" result="b"/>
+    <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+  <linearGradient id="skyWash" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#1a0e0a" stop-opacity="0.15"/>
+    <stop offset="55%" stop-color="#f0c27a" stop-opacity="0.18"/>
+    <stop offset="100%" stop-color="#1a0c08" stop-opacity="0.35"/>
+  </linearGradient>
 `;
 const blurNode = document.getElementById("blurNode");
 const world = el("g", {}, svg);
+const sky = el("g", {}, world);
 el("rect", { width: 1920, height: 1080, fill: "url(#vignette)" }, svg);
 const typeLayer = el("g", {}, svg);
 const hero = el("g", {}, typeLayer);
@@ -79,6 +89,46 @@ const caveat = el("g", {}, typeLayer);
 const label = el("g", {}, typeLayer);
 const flash = el("rect", { width: 1920, height: 1080, fill: "#fff8ea", opacity: 0 }, svg);
 const cut = el("rect", { width: 1920, height: 1080, fill: "#07060a", opacity: 0 }, svg);
+
+function paintSky(mode, t) {
+  if (mode === "void") {
+    sky.innerHTML = `<rect width="1920" height="1080" fill="#07060a"/>`;
+    return;
+  }
+  const pal = {
+    dawn: ["#4a2a1c", "#e39a4a", "#ffe08a", "#6a4030", "#24140e"],
+    night: ["#101828", "#24384c", "#d5e2ee", "#1c2c3c", "#101820"],
+    blood: ["#3a1010", "#a02820", "#e07840", "#5a2018", "#1a0808"],
+    lake: ["#12343a", "#1d5c62", "#f0d7a8", "#16383c", "#0c2422"],
+  }[mode];
+  const [top, mid, sun, far, ground] = pal;
+  const sx = mode === "dawn" ? 1500 : mode === "blood" ? 1680 : 980;
+  const sy = mode === "night" ? 220 : 390;
+  let rays = "";
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2 + t * 0.04;
+    rays += `<line x1="${sx}" y1="${sy}" x2="${(sx + Math.cos(a) * 1700).toFixed(0)}" y2="${(sy + Math.sin(a) * 1700).toFixed(0)}" stroke="${sun}" stroke-width="${i % 2 ? 36 : 16}" opacity="0.22"/>`;
+  }
+  sky.innerHTML = `
+    <rect width="1920" height="1080" fill="${top}"/>
+    <rect width="1920" height="640" fill="${mid}" opacity="0.55"/>
+    ${rays}
+    <circle cx="${sx}" cy="${sy}" r="78" fill="${sun}"/>
+    <circle cx="${sx}" cy="${sy}" r="150" fill="${sun}" opacity="0.22"/>
+    <path d="M0,600 C280,500 480,690 760,560 C1040,430 1280,640 1560,520 C1760,450 1880,540 1920,500 L1920,760 L0,760 Z" fill="${far}"/>
+    <path d="M0,690 C320,620 560,760 900,670 C1220,590 1500,750 1920,640 L1920,820 L0,820 Z" fill="#140e0c"/>
+    <rect y="760" width="1920" height="320" fill="${ground}"/>
+  `;
+}
+
+function skyMode(i) {
+  if ([0, 36, 37, 38, 39, 40, 41, 44, 45, 51].includes(i)) return "void";
+  if ([11, 12, 32].includes(i)) return "night";
+  if (i === 27 || i === 28) return "blood";
+  if (i === 43) return "lake";
+  if (i === 17 || i === 25 || i === 29) return "void";
+  return "dawn";
+}
 
 function scene(build) {
   const root = el("g", { opacity: "0" }, world);
@@ -109,9 +159,14 @@ function setLines(node, lines, x, y, size, gap, anchor) {
       y: y + i * gap,
       "text-anchor": anchor || "middle",
       "font-size": fontSize,
-      fill: line.fill || PAPER,
+      fill: line.fill || "#fff6e8",
       opacity: line.opacity == null ? 1 : line.opacity,
       "letter-spacing": line.track == null ? (fontSize >= 60 ? 5 : 1) : line.track,
+      stroke: "#1a100c",
+      "stroke-width": Math.max(4, Math.round(fontSize * 0.055)),
+      "stroke-linejoin": "round",
+      "paint-order": "stroke fill",
+      filter: "url(#textGlow)",
     }, node);
     if (line.spans) {
       line.spans.forEach((span) => {
@@ -128,21 +183,15 @@ function setLines(node, lines, x, y, size, gap, anchor) {
 function man(parent, o) {
   const sc = o.s || 1;
   const flip = o.flip ? -1 : 1;
-  const g = el("g", { transform: `translate(${o.x || 0} ${o.y || 0}) scale(${flip * sc} ${sc})`, fill: o.fill || "#f3ead7" }, parent);
-  const cape = o.cape ? `<path d="M-6,-138 C-92,-90 -102,-28 -48,-2 L-16,-72 C-40,-80 -36,-120 -6,-138 Z" fill="${o.cape}"/>` : "";
-  const spear = o.spear ? `<line x1="42" y1="-118" x2="42" y2="-236" stroke="#6e221c" stroke-width="3"/><polygon points="42,-242 33,-216 51,-216" fill="#6e221c"/>` : "";
-  const helm = o.helm ? `<path d="M-16,-164 L0,-196 L16,-164 Z"/>` : "";
-  const up = o.armUp ? `<path d="M6,-120 L-6,-188 L16,-190 L22,-116 Z"/>` : "";
-  const rim = o.rim ? `<circle cx="0" cy="-158" r="26" fill="none" stroke="${GOLD}" stroke-width="3"/>` : "";
+  const g = el("g", { class: "fig", transform: `translate(${o.x || 0} ${o.y || 0}) scale(${flip * sc} ${sc})`, fill: o.fill || INK }, parent);
+  const cape = o.cape ? `<path d="M-8,-130 C-96,-80 -108,6 -46,16 L-14,-64 C-42,-58 -36,-110 -8,-130 Z" fill="${o.cape}"/>` : "";
+  const spear = o.spear ? `<line x1="40" y1="-78" x2="40" y2="-214" stroke="#f3ddb0" stroke-width="2.4"/>` : "";
+  const up = o.armUp ? `<path d="M16,-100 L-6,-196 L14,-200 L32,-96 Z"/>` : "";
   g.innerHTML = `
     ${cape}
-    <circle cx="0" cy="-158" r="15.5"/>
-    ${helm}
-    <path d="M-17,-144 L19,-144 L25,-74 L-15,-74 Z"/>
-    <path d="M-13,-74 L-20,-2 L-5,-2 L-1,-74 Z"/>
-    <path d="M3,-74 L8,-2 L23,-2 L15,-74 Z"/>
-    <path d="M14,-130 C42,-112 54,-96 46,-84 C32,-94 22,-112 12,-124 Z"/>
-    ${up}${spear}${rim}
+    <path d="M36,0 L-8,0 L-16,-36 L-20,-96 L-52,-110 L-38,-150 L-6,-136 L2,-170 C12,-204 64,-202 68,-158 L50,-138 L22,-132 L18,-92 L46,-36 L58,0 Z"/>
+    <path d="M16,-162 C4,-194 -14,-220 4,-244 C20,-214 28,-190 34,-164 Z" fill="${o.plume || "#c4232c"}"/>
+    ${up}${spear}
   `;
   return g;
 }
@@ -150,7 +199,7 @@ function man(parent, o) {
 function horse(parent, o) {
   const sc = o.s || 1;
   const flip = o.flip ? -1 : 1;
-  const g = el("g", { transform: `translate(${o.x || 0} ${o.y || 0}) scale(${flip * sc} ${sc})`, fill: o.fill || "#f3ead7" }, parent);
+  const g = el("g", { class: "fig", transform: `translate(${o.x || 0} ${o.y || 0}) scale(${flip * sc} ${sc})`, fill: o.fill || INK }, parent);
   const legs = el("g", {}, g);
   legs.innerHTML = `
     <rect x="-36" y="-8" width="9" height="46" rx="2"/>
@@ -301,16 +350,16 @@ function ground(parent, y, color) {
 scene((view) => {
   const token = el("g", {}, view);
   token.innerHTML = `
-    <rect x="-18" y="-40" width="36" height="78" rx="3" fill="#9d1c28" stroke="${GOLD}" stroke-width="2"/>
-    <text y="8" text-anchor="middle" font-size="20" fill="${GOLD}">令</text>
+    <rect x="-14" y="-40" width="28" height="82" rx="6" fill="#f0c14a" stroke="#fff4cc" stroke-width="2"/>
+    <path d="M0,-22 L5,-6 L0,10 L-5,-6 Z" fill="#fff8e4"/>
+    <circle cx="0" cy="-14" r="2.4" fill="#fff"/>
+    <circle cx="0" cy="4" r="2.4" fill="#fff"/>
   `;
-  txt(view, "撤", 760, 940, 42, "#8a7064", "middle", 8);
-  txt(view, "不撤", 1160, 940, 42, "#8a7064", "middle", 8);
   return (t) => {
-    const pulse = 0.75 + Math.sin(t * 3) * 0.25;
-    token.setAttribute("transform", `translate(1700 150) scale(${(0.9 + pulse * 0.08).toFixed(3)})`);
-    token.setAttribute("opacity", pulse.toFixed(3));
-    view.setAttribute("transform", drift(t, 8));
+    const pulse = 0.7 + Math.sin(t * 3) * 0.3;
+    token.setAttribute("transform", `translate(1540 280) scale(${(1 + pulse * 0.06).toFixed(3)})`);
+    token.setAttribute("opacity", (0.8 + pulse * 0.2).toFixed(3));
+    token.setAttribute("filter", "url(#glow)");
   };
 });
 
@@ -320,36 +369,42 @@ scene((view) => {
   for (let i = 0; i < 12; i++) {
     const g = el("g", {}, view);
     g.innerHTML = `
-      <rect class="plate" x="-26" y="-52" width="52" height="108" rx="4" fill="#3a1014" stroke="#5a3028" stroke-width="2"/>
-      <text class="mark" y="12" text-anchor="middle" font-size="28" fill="${GOLD}" opacity="0">令</text>
+      <rect class="plate" x="-22" y="-48" width="44" height="96" rx="8" fill="#e8b23a" stroke="#fff1c2" stroke-width="2"/>
+      <path d="M0,-24 L7,-4 L0,16 L-7,-4 Z" fill="#fff6dc"/>
+      <circle cx="0" cy="-14" r="2.6" fill="#fff"/>
+      <circle cx="0" cy="8" r="2.6" fill="#fff"/>
     `;
     tokens.push(g);
   }
   return (t, u) => {
     tokens.forEach((g, i) => {
-      const x = 210 + i * 130;
-      const y = 560 - Math.sin((i / 11) * Math.PI) * 48;
-      const on = clamp01(u * 12 - i);
-      const sc = 1 + Math.sin(Math.min(1, on) * Math.PI) * 0.14;
-      g.setAttribute("transform", `translate(${x} ${y}) scale(${sc.toFixed(3)})`);
-      const plate = g.querySelector(".plate");
-      plate.setAttribute("fill", on > 0.35 ? "#d32628" : "#3a1014");
-      plate.setAttribute("stroke", on > 0.35 ? GOLD : "#5a3028");
-      plate.setAttribute("filter", on > 0.5 ? "url(#glow)" : "");
-      g.querySelector(".mark").setAttribute("opacity", clamp01((on - 0.2) / 0.5).toFixed(3));
+      const x = 250 + i * 122;
+      const on = clamp01(u * 2.4 - i * 0.06);
+      const y = lerp(-120, 540 - Math.sin((i / 11) * Math.PI) * 36, ease(on));
+      g.setAttribute("transform", `translate(${x} ${y.toFixed(1)}) scale(${(0.92 + on * 0.12).toFixed(3)})`);
+      g.setAttribute("opacity", clamp01(on * 1.4).toFixed(3));
+      g.setAttribute("filter", on > 0.7 ? "url(#glow)" : "");
     });
   };
 });
 
 // B03 bow to the east
 scene((view) => {
-  const fig = man(view, { x: 620, y: 900, s: 2.15, cape: "#9d1c28", helm: true });
-  ground(view, 910);
+  const fig = man(view, { x: 460, y: 980, s: 2.5, cape: "#c4232c" });
+  const row = el("g", {}, view);
+  for (let i = 0; i < 12; i++) {
+    const g = el("g", {}, row);
+    const sc = 1.05 - i * 0.055;
+    g.innerHTML = `
+      <rect x="-20" y="-46" width="40" height="92" rx="7" fill="#e8b23a" stroke="#fff1c2" stroke-width="2"/>
+      <path d="M0,-20 L6,-2 L0,16 L-6,-2 Z" fill="#fff6dc"/>
+    `;
+    g.setAttribute("transform", `translate(${860 + i * 86} ${900 - i * 8}) scale(${sc.toFixed(3)})`);
+    g.setAttribute("filter", "url(#glow)");
+  }
   return (t, u) => {
-    const bow = Math.sin(clamp01(u / 0.62) * Math.PI * 2) * 22;
-    const turn = u > 0.72 ? ease((u - 0.72) / 0.28) : 0;
-    const face = turn > 0.5 ? -1 : 1;
-    fig.setAttribute("transform", `translate(620 900) scale(${face * 2.15} 2.15) rotate(${(bow * (1 - turn)).toFixed(2)})`);
+    const bow = Math.sin(clamp01(u / 0.55) * Math.PI) * 32;
+    fig.setAttribute("transform", `translate(460 980) scale(2.5) rotate(${bow.toFixed(1)})`);
     view.setAttribute("transform", drift(t, 10));
   };
 });
@@ -357,9 +412,11 @@ scene((view) => {
 // B04 the army turns
 scene((view) => {
   const side = el("g", {}, view);
-  flag(side, { x: 360, y: 920, s: 1.15 });
-  const rank = soldiers(side, { x: 560, y: 780, cols: 8, rows: 2, gapX: 130, gapY: 140, s: 0.62, spear: true });
-  ground(side, 960);
+  el("path", { d: "M1280,760 L1280,620 L1360,560 L1500,560 L1580,620 L1580,760 Z M1320,560 L1320,500 L1460,500 L1460,560", fill: "#100c0a" }, side);
+  flag(side, { x: 280, y: 980, s: 1.2 });
+  const rank = soldiers(side, { x: 420, y: 860, cols: 7, rows: 2, gapX: 110, gapY: -70, s: 0.55, spear: true });
+  const mount = horse(side, { x: 1180, y: 980, s: 1.35 });
+  const rider = man(side, { x: 1120, y: 940, s: 0.72, cape: "#c4232c" });
   const top = el("g", { opacity: 0 }, view);
   const dots = [];
   for (let i = 0; i < 40; i++) {
@@ -374,25 +431,40 @@ scene((view) => {
     }, top));
   }
   return (t, u) => {
-    const spin = ease(clamp01((u - 0.08) / 0.34));
-    rank.setAttribute("transform", `translate(1180 920) scale(${lerp(1, -1, spin)} 1) translate(-1180 -920)`);
-    const over = u < 0.52 ? 0 : 1;
-    side.setAttribute("opacity", String(1 - over));
-    top.setAttribute("opacity", String(over));
-    top.setAttribute("transform", `translate(960 620) rotate(${(spin * 180).toFixed(1)})`);
+    const spin = ease(clamp01((u - 0.12) / 0.4));
+    const face = lerp(1, -1, spin);
+    rank.setAttribute("transform", `translate(760 900) scale(${face} 1) translate(-760 -900)`);
+    mount.g.setAttribute("transform", `translate(1180 980) scale(${face * 1.35} 1.35)`);
+    rider.setAttribute("transform", `translate(1120 940) scale(${face * 0.72} 0.72)`);
     view.setAttribute("transform", drift(t, 8));
   };
 });
 
 // B05 grief, a candle goes out
 scene((view) => {
-  soldiers(view, { x: 180, y: 900, cols: 6, rows: 1, gapX: 110, gapY: 0, s: 0.7, armUp: true });
-  horse(view, { x: 1080, y: 900, s: 0.85 });
-  man(view, { x: 1040, y: 760, s: 0.55, helm: true, cape: "#9d1c28" });
-  const lamp = candle(view, 1560, 860, 1.7);
-  ground(view, 930);
+  const crowd = el("g", {}, view);
+  for (let i = 0; i < 13; i++) {
+    const x = 70 + i * 145;
+    const h = 260 + (i % 4) * 40;
+    const g = el("g", { transform: `translate(${x} 1120)` }, crowd);
+    const f = -h;
+    g.innerHTML = `
+      <path d="M-46,0 L-22,${f + 20} L24,${f + 20} L50,0 Z" fill="#100c0a"/>
+      <path d="M-24,${f + 24} L-46,${f - 10} L-30,${f + 8} L-18,${f - 36} L-4,${f + 6} L6,${f - 48} L16,${f + 4} L30,${f - 28} L36,${f + 8} L54,${f - 6} L28,${f + 24} Z" fill="#100c0a"/>
+    `;
+  }
+  const rider = el("g", {}, view);
+  horse(rider, { x: 1180, y: 760, s: 1.45 });
+  man(rider, { x: 1100, y: 690, s: 0.85, cape: "#c4232c" });
+  const cell = el("g", { opacity: 0 }, view);
+  el("rect", { width: 1920, height: 1080, fill: "#07060a" }, cell);
+  const lamp = candle(cell, 960, 860, 2.4);
   return (t, u) => {
-    lamp.set(1 - ease(clamp01((u - 0.35) / 0.6)), t);
+    const night = u >= 0.48;
+    crowd.setAttribute("opacity", night ? "0" : "1");
+    rider.setAttribute("opacity", night ? "0" : "1");
+    cell.setAttribute("opacity", night ? "1" : "0");
+    lamp.set(night ? 1 - ease(clamp01((u - 0.62) / 0.3)) : 0, t);
     view.setAttribute("transform", drift(t, 8));
   };
 });
@@ -477,7 +549,7 @@ scene((view) => {
 // B12 the rule, in snow
 scene((view) => {
   el("rect", { width: 1920, height: 1080, fill: "#101820" }, view);
-  const rank = soldiers(view, { x: 250, y: 900, cols: 9, rows: 1, gapX: 160, gapY: 0, s: 0.72, spear: true, fill: "#e7eef4" });
+  const rank = soldiers(view, { x: 250, y: 900, cols: 9, rows: 1, gapX: 160, gapY: 0, s: 0.72, spear: true, fill: INK });
   ground(view, 940, "#9aabba");
   const snow = snowLayer(view, 40);
   return (t) => {
@@ -494,7 +566,7 @@ scene((view) => {
   el("rect", { x: 872, y: 250, width: 28, height: 680, fill: "#2a160e" }, view);
   txt(view, "屋里", 500, 420, 36, "#7a3a18", "middle", 6);
   const snow = snowLayer(view, 24);
-  soldiers(view, { x: 1080, y: 900, cols: 4, rows: 1, gapX: 170, gapY: 0, s: 0.7, spear: true, fill: "#e7eef4" });
+  soldiers(view, { x: 1080, y: 900, cols: 4, rows: 1, gapX: 170, gapY: 0, s: 0.7, spear: true, fill: INK });
   txt(view, "门外", 1400, 420, 36, PAPER, "middle", 6);
   ground(view, 940, "#9aabba");
   return (t) => snow(t);
@@ -1073,34 +1145,11 @@ scene((view) => {
 });
 
 scene((view) => {
-  const person = el("g", { fill: "#f3ead7" }, view);
-  person.innerHTML = `
-    <circle cx="0" cy="-176" r="16"/>
-    <path d="M-30,-158 L30,-158 L36,-78 L-36,-78 Z"/>
-    <path d="M-8,-156 L8,-156 L5,-146 L-5,-146 Z" fill="#6a5a4a"/>
-    <path d="M-16,-78 L-20,-2 L-4,-2 L-2,-78 Z"/>
-    <path d="M4,-78 L8,-2 L22,-2 L16,-78 Z"/>
-    <rect x="-18" y="-2" width="14" height="6"/>
-    <rect x="8" y="-2" width="14" height="6"/>
-  `;
-  const plaque = el("g", {}, view);
-  plaque.innerHTML = `
-    <rect x="-34" y="-230" width="68" height="300" rx="3" fill="#241910" stroke="${GOLD}" stroke-width="2"/>
-    <text x="0" y="-150" text-anchor="middle" font-size="34" fill="${PAPER}">尽</text>
-    <text x="0" y="-100" text-anchor="middle" font-size="34" fill="${PAPER}">忠</text>
-    <text x="0" y="-50" text-anchor="middle" font-size="34" fill="${PAPER}">报</text>
-    <text x="0" y="0" text-anchor="middle" font-size="34" fill="${PAPER}">国</text>
-  `;
-  ground(view, 900);
+  const fig = man(view, { x: 1380, y: 1020, s: 2.6, cape: "#2a1812", spear: true });
   return (t, u) => {
-    const inn = clamp01((u - 0.06) / 0.16);
-    const out = u > 0.94 ? 1 - (u - 0.94) / 0.06 : 1;
-    const op = inn * out;
-    person.setAttribute("opacity", op.toFixed(3));
-    plaque.setAttribute("opacity", op.toFixed(3));
-    person.setAttribute("transform", "translate(1680 900) scale(1.15)");
-    plaque.setAttribute("transform", "translate(1500 760)");
-    plaque.setAttribute("filter", op > 0.4 ? "url(#glow)" : "");
+    const inn = ease(clamp01((u - 0.42) / 0.16));
+    fig.setAttribute("opacity", inn.toFixed(3));
+    fig.setAttribute("transform", `translate(1380 1020) scale(2.6)`);
   };
 });
 
@@ -1126,10 +1175,10 @@ function typography(i, u) {
   setLines(caveat, null);
   if (i === 0) {
     heroLines([
-      { t: "眼看仗就要打赢了", opacity: clamp01(u / 0.16), size: 64 },
-      { spans: [{ t: "十二道", fill: RED }, { t: "金牌，叫你撤兵——", fill: PAPER }], opacity: clamp01((u - 0.24) / 0.16), size: 60 },
-      { t: "你撤吗？", fill: RED, size: 92, opacity: clamp01((u - 0.52) / 0.14), track: 8 },
-    ], 960, 400, 64, 130);
+      { t: "眼看仗就要打赢了，", opacity: clamp01(u / 0.16), size: 64 },
+      { t: "十二道金牌，叫你撤兵——", opacity: clamp01((u - 0.24) / 0.16), size: 60 },
+      { t: "你撤吗？", fill: GOLD, size: 96, opacity: clamp01((u - 0.52) / 0.14), track: 6 },
+    ], 960, 430, 64, 120);
   } else if (i === 1) {
     heroLines([{ t: "一天之内，连发十二道金牌", size: 48 }], 960, 220, 48, 60);
     corner("十二道");
@@ -1138,9 +1187,12 @@ function typography(i, u) {
       { t: "十年之力", size: 72 },
       { t: "废于一旦", size: 72, fill: RED },
     ], 1420, 420, 72, 110);
-    caption("他朝东拜了两拜，然后转身。");
-  } else if (i === 3) caption("大军跟着他，掉头南返。");
-  else if (i === 4) heroLines([{ t: "一年多后，他死于狱中", size: 64 }], 960, 200, 64, 80);
+    caption("他面朝东方，拜了两拜");
+  } else if (i === 3) caption("他撤了。");
+  else if (i === 4) {
+    if (u < 0.48) caption("百姓拦马，放声大哭");
+    else heroLines([{ t: "一年多后，他死于狱中", size: 64 }], 960, 220, 64, 80);
+  }
   else if (i === 5) {
     const chars = ["尽", "忠", "报", "国"];
     heroLines([
@@ -1166,13 +1218,19 @@ function typography(i, u) {
   } else if (i === 10) {
     caption("从小兵起步，三十二岁建节。");
     corner("绍兴四年");
-  } else if (i === 11) heroLines([{ t: "冻死不拆屋，饿死不卤掠", size: 64 }], 960, 200, 64, 80);
+  } else if (i === 11) heroLines([{ t: "冻死不拆屋，饿死不掳掠", size: 64 }], 960, 200, 64, 80);
   else if (i === 12) caption("百姓开门。没有一个人进去。");
   else if (i === 13) caption("一个兵拿了百姓一缕麻，当场斩首。");
   else if (i === 14) {
     caption("岳云练冲坡坠马，鞭子照样落下。");
     corner("岳云");
-  } else if (i === 15) heroLines([{ t: "撼山易，撼岳家军难", size: 72 }], 960, 180, 72, 80);
+  } else if (i === 15) {
+    heroLines([
+      { t: "撼山易", size: 88 },
+      { t: "撼岳家军难", size: 100, fill: "#ff6a2a" },
+    ], 960, 300, 88, 130);
+    caption("连金兵都说");
+  }
   else if (i === 16) {
     caption("一一四〇年，金国撕毁和议。");
     corner("1140");
@@ -1184,7 +1242,7 @@ function typography(i, u) {
     corner("一万五千 · 郾城");
   } else if (i === 19) heroLines([{ t: "拐子马", size: 120 }], 960, 280, 120, 120);
   else if (i === 20) caption("两军在郾城，迎头相撞。");
-  else if (i === 21) caption("挡不住。他让步兵提刀，冲进马阵。");
+  else if (i === 21) caption("岳飞下令：步兵拿长刀，冲进马阵");
   else if (i === 22) {
     heroLines([{ t: "只砍马腿！", size: 108, fill: RED }], 960, 210, 108, 110);
     if (u > 0.72) {
@@ -1249,25 +1307,16 @@ function typography(i, u) {
   } else if (i === 44) caption("追谥武穆。追封鄂王，是后来的事。");
   else if (i === 45) caption("墓前跪着这四个人。");
   else if (i === 46) caption("传下来的，是这两句。");
-  else if (i === 47) heroLines([{ t: "十二道金牌召得回他的兵", size: 52 }], 960, 180, 52, 70);
+  else if (i === 47) heroLines([
+    { t: "十二道金牌，召得回他的兵", size: 52 },
+    { t: "召不回天下人的心", size: 56, fill: GOLD, opacity: clamp01((u - 0.28) / 0.18) },
+  ], 960, 200, 52, 84);
   else if (i === 49) caption("从汤阴的田埂，到北伐，再到班师。");
   else if (i === 50) {
-    if (u < 0.46) {
-      const op = u < 0.08 ? u / 0.08 : u > 0.36 ? 1 - (u - 0.36) / 0.1 : 1;
-      heroLines([{ t: "八百多年后，我们还记得他", size: 56, opacity: clamp01(op) }], 860, 460, 56, 70);
-    } else {
-      heroLines([
-        { t: "岳飞", size: 92, opacity: clamp01((u - 0.48) / 0.1) },
-        { t: "1103 — 1142", size: 40, fill: GOLD, opacity: clamp01((u - 0.56) / 0.1), track: 4 },
-        { t: "尽忠报国", size: 68, fill: RED, opacity: clamp01((u - 0.64) / 0.1), track: 10 },
-        { t: "知识大赏", size: 22, fill: "#a89880", opacity: clamp01((u - 0.74) / 0.12), track: 8 },
-      ], 820, 400, 72, 100);
-    }
-    if (u > 0.95) {
-      const k = (u - 0.95) / 0.05;
-      const s = Math.max(0.02, 1 - k * 0.98);
-      hero.setAttribute("transform", `translate(820 540) scale(${s.toFixed(3)}) translate(-820 -540)`);
-    }
+    heroLines([
+      { t: "岳飞", size: 140, opacity: clamp01(u / 0.12) },
+      { t: "1103 — 1142", size: 42, fill: "#fff6e8", opacity: clamp01((u - 0.18) / 0.1), track: 4 },
+    ], 780, 500, 140, 120);
   }
 }
 
@@ -1293,6 +1342,7 @@ function draw(t) {
   cut.setAttribute("opacity", "0");
   flash.setAttribute("opacity", "0");
   const frame = weights(t);
+  paintSky(skyMode(frame.i), t);
   scenes.forEach((s, idx) => {
     let op = 0;
     if (idx === frame.i) op = frame.prev >= 0 ? frame.w : 1;
