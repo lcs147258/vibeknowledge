@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import type { AwardId } from "./awards";
 import { awards } from "./awards";
+import { ScienceEntry } from "./chin-stack";
 import { playChime } from "./chime";
 import {
   ENTERED,
@@ -77,6 +78,7 @@ export function App() {
       if (phase !== "show" || sheet) return;
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       const target = event.target instanceof Element ? event.target : null;
+      if (target?.closest(".science")) return;
       const onControl = Boolean(target?.closest("button, a, input, textarea"));
 
       if (event.key === "ArrowRight") {
@@ -159,7 +161,12 @@ export function App() {
   }
 
   if (phase === "overture") {
-    return <Overture year={year} onEnter={enter} />;
+    return (
+      <>
+        <Overture year={year} onEnter={enter} />
+        <ScienceEntry />
+      </>
+    );
   }
 
   const open = revealed.includes(award.id);
@@ -169,7 +176,8 @@ export function App() {
 
   return (
     <>
-      <div className="stage" inert={sheet !== null}>
+      <div className="page" inert={sheet !== null}>
+      <div className="stage">
         <header className="topbar">
           <button type="button" className="brand" onClick={exitToOverture}>
             <span className="brand-en">VIBE</span>
@@ -190,6 +198,7 @@ export function App() {
             >
               声音
             </button>
+            <a href="#science">科普</a>
             <button
               type="button"
               ref={programButtonRef}
@@ -291,6 +300,8 @@ export function App() {
         </nav>
         <p className="keys">← → 换奖 · Enter 揭晓 · S 收入奖柜</p>
       </div>
+      <ScienceEntry />
+      </div>
       {sheet && (
         <Sheet
           kind={sheet}
@@ -327,6 +338,9 @@ function Overture({ year, onEnter }: { year: string; onEnter: () => void }) {
           灯光亮起
         </button>
         <p className="overture-note">想留下的可以收入奖柜，只存在这台设备上。</p>
+        <a className="overture-science" href="#science">
+          科普 · 下巴
+        </a>
       </div>
     </div>
   );
